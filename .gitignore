@@ -1,0 +1,13 @@
+
+# Arquivos secretos
+.env
+.env.*
+
+# Dependências
+node_modules/
+
+# Arquivos do sistema
+.DS_Store
+
+# Logs
+*.log
