@@ -5,6 +5,7 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const { createClient } = require("@supabase/supabase-js");
 const path = require("path");
+const crypto = require("crypto");
 
 require("dotenv").config();
 
@@ -470,7 +471,35 @@ app.delete("/api/vendas/:id", autenticar, somenteEquipe, async (req, res) => {
 });
 
 // ==========================================
- // 11. CONSULTAR PRODUTOS DO ESTOQUE
+// 11. LOJA VIRTUAL - LISTAR PRODUTOS PUBLICOS
+// ==========================================
+
+app.get("/api/loja/produtos", async (req, res) => {
+    try {
+        const { data, error } = await supabase
+            .from("produtos")
+            .select("id, codigo, nome, categoria, tamanho, cor, preco_venda, estoque")
+            .eq("ativo", true)
+            .gt("estoque", 0)
+            .order("nome", { ascending: true });
+
+        if (error) {
+            throw error;
+        }
+
+        res.json(data);
+
+    } catch (erro) {
+        console.log("Erro ao carregar produtos da loja:", erro.message);
+
+        res.status(500).json({
+            erro: "Não foi possível carregar os produtos."
+        });
+    }
+});
+
+// ==========================================
+ // 12. CONSULTAR PRODUTOS DO ESTOQUE
  // ==========================================
 
 app.get("/api/produtos", autenticar, async (req, res) => {
@@ -496,7 +525,7 @@ app.get("/api/produtos", autenticar, async (req, res) => {
 });
 
 // ==========================================
-// 12. CADASTRAR PRODUTO NO ESTOQUE
+// 13. CADASTRAR PRODUTO NO ESTOQUE
 // ==========================================
 
 app.post("/api/produtos", autenticar, somenteEquipe, async (req, res) => {
@@ -579,7 +608,7 @@ app.post("/api/produtos", autenticar, somenteEquipe, async (req, res) => {
 });
 
 // ==========================================
-// 13. EDITAR PRODUTO DO ESTOQUE
+// 14. EDITAR PRODUTO DO ESTOQUE
 // ==========================================
 
 app.put("/api/produtos/:id", autenticar, somenteEquipe, async (req, res) => {
@@ -674,7 +703,7 @@ app.put("/api/produtos/:id", autenticar, somenteEquipe, async (req, res) => {
 });
 
 // ==========================================
-// 14. CONSULTAR ALERTAS DE ESTOQUE
+// 15. CONSULTAR ALERTAS DE ESTOQUE
 // ==========================================
 
 app.get("/api/produtos/alertas/estoque", autenticar, async (req, res) => {
@@ -715,7 +744,7 @@ app.get("/api/produtos/alertas/estoque", autenticar, async (req, res) => {
 });
 
  // ==========================================
-// 15. DESATIVAR PRODUTO DO ESTOQUE
+// 16. DESATIVAR PRODUTO DO ESTOQUE
 // ==========================================
 
 app.put("/api/produtos/:id/desativar", autenticar, somenteEquipe, async (req, res) => {
@@ -761,7 +790,380 @@ app.put("/api/produtos/:id/desativar", autenticar, somenteEquipe, async (req, re
 });
 
 // ==========================================
-// 16. INICIAR SERVIDOR
+// 17. CRIAR PEDIDO E PAGAMENTO MERCADO PAGO
+// ==========================================
+
+app.post("/api/loja/pedidos", async (req, res) => {
+    try {
+        const {
+            nome,
+            email,
+            telefone,
+            endereco,
+            numero,
+            complemento,
+            bairro,
+            cidade,
+            estado,
+            cep,
+            itens
+        } = req.body;
+
+        // Validar dados do cliente
+        if (
+            typeof nome !== "string" ||
+            !nome.trim() ||
+            typeof email !== "string" ||
+            !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+            !Array.isArray(itens) ||
+            itens.length === 0 ||
+            itens.length > 20
+        ) {
+            return res.status(400).json({
+                erro: "Confira os dados do cliente e os produtos."
+            });
+        }
+
+        // Agrupar produtos repetidos
+        const quantidades = new Map();
+
+        for (const item of itens) {
+            const id = Number(item.produto_id);
+            const quantidade = Number(item.quantidade);
+
+            if (
+                !Number.isInteger(id) ||
+                id <= 0 ||
+                !Number.isInteger(quantidade) ||
+                quantidade <= 0 ||
+                quantidade > 20
+            ) {
+                return res.status(400).json({
+                    erro: "Produto ou quantidade inválida."
+                });
+            }
+
+            quantidades.set(
+                id,
+                (quantidades.get(id) || 0) + quantidade
+            );
+        }
+
+        const ids = [...quantidades.keys()];
+
+        // Consultar produtos diretamente no banco
+        const { data: produtos, error: erroProdutos } =
+            await supabase
+                .from("produtos")
+                .select("id, nome, preco_venda, estoque")
+                .in("id", ids)
+                .eq("ativo", true);
+
+        if (erroProdutos) {
+            throw erroProdutos;
+        }
+
+        if (!produtos || produtos.length !== ids.length) {
+            return res.status(400).json({
+                erro: "Um ou mais produtos não estão disponíveis."
+            });
+        }
+
+        let totalCentavos = 0;
+        const itensPedido = [];
+
+        for (const produto of produtos) {
+            const quantidade = quantidades.get(produto.id);
+
+            if (produto.estoque < quantidade) {
+                return res.status(400).json({
+                    erro: `Estoque insuficiente para ${produto.nome}.`
+                });
+            }
+
+            const precoCentavos = Math.round(
+                Number(produto.preco_venda) * 100
+            );
+
+            const subtotalCentavos =
+                precoCentavos * quantidade;
+
+            totalCentavos += subtotalCentavos;
+
+            itensPedido.push({
+                produto_id: produto.id,
+                nome_produto: produto.nome,
+                quantidade,
+                preco_unitario: (precoCentavos / 100).toFixed(2),
+                subtotal: (subtotalCentavos / 100).toFixed(2)
+            });
+        }
+
+        const total = (totalCentavos / 100).toFixed(2);
+
+        if (totalCentavos <= 0) {
+            return res.status(400).json({
+                erro: "Valor do pedido inválido."
+            });
+        }
+
+        // Cadastrar cliente
+        const { data: cliente, error: erroCliente } =
+            await supabase
+                .from("clientes")
+                .insert({
+                    nome: nome.trim(),
+                    email: email.trim().toLowerCase(),
+                    telefone: telefone || null
+                })
+                .select("id")
+                .single();
+
+        if (erroCliente) {
+            throw erroCliente;
+        }
+
+        // Registrar pedido
+        const { data: pedido, error: erroPedido } =
+            await supabase
+                .from("pedidos")
+                .insert({
+                    cliente_id: cliente.id,
+                    status: "aguardando_pagamento",
+                    total,
+                    endereco: endereco || null,
+                    numero: numero || null,
+                    complemento: complemento || null,
+                    bairro: bairro || null,
+                    cidade: cidade || null,
+                    estado: estado || null,
+                    cep: cep || null
+                })
+                .select("id, codigo")
+                .single();
+
+        if (erroPedido) {
+            throw erroPedido;
+        }
+
+        // Registrar itens do pedido
+        const itensComPedido = itensPedido.map(item => ({
+            ...item,
+            pedido_id: pedido.id
+        }));
+
+        const { error: erroItens } = await supabase
+            .from("itens_pedido")
+            .insert(itensComPedido);
+
+        if (erroItens) {
+            await supabase
+                .from("pedidos")
+                .update({ status: "erro_pagamento" })
+                .eq("id", pedido.id);
+
+            throw erroItens;
+        }
+
+        // Criar cobrança no Mercado Pago
+        const respostaMP = await fetch(
+            "https://api.mercadopago.com/v1/orders",
+            {
+                method: "POST",
+                headers: {
+                    "Authorization":
+                        `Bearer ${process.env.MERCADOPAGO_ACCESS_TOKEN}`,
+                    "Content-Type": "application/json",
+                    "X-Idempotency-Key": crypto.randomUUID()
+                },
+                body: JSON.stringify({
+                    type: "online",
+                    processing_mode: "manual",
+                    capture_mode: "automatic_async",
+                    total_amount: total,
+                    external_reference: pedido.codigo,
+                    description: `Pedido S Modas ${pedido.codigo}`,
+                    payer: {
+                        email: email.trim().toLowerCase()
+                    },
+                    items: itensPedido.map(item => ({
+                        title: item.nome_produto,
+                        quantity: item.quantidade,
+                        unit_price: item.preco_unitario
+                    }))
+                })
+            }
+        );
+
+        const dadosMP = await respostaMP.json();
+
+        if (!respostaMP.ok || !dadosMP.checkout_url) {
+            console.error(
+                "Erro Mercado Pago:",
+                dadosMP.message || dadosMP.error
+            );
+
+            await supabase
+                .from("pedidos")
+                .update({ status: "erro_pagamento" })
+                .eq("id", pedido.id);
+
+            return res.status(502).json({
+                erro: "Não foi possível gerar o pagamento."
+            });
+        }
+
+        // Salvar identificação da cobrança
+        const { error: erroAtualizacao } = await supabase
+            .from("pedidos")
+            .update({
+                mercadopago_order_id: dadosMP.id,
+                checkout_url: dadosMP.checkout_url
+            })
+            .eq("id", pedido.id);
+
+        if (erroAtualizacao) {
+            console.error("Erro ao salvar cobrança:", erroAtualizacao.message);
+
+            return res.status(500).json({
+                erro: "Pagamento criado, mas não foi possível atualizar o pedido. Entre em contato com a loja."
+            });
+        }
+
+        return res.status(201).json({
+            mensagem: "Pedido criado com sucesso!",
+            pedido_id: pedido.id,
+            checkout_url: dadosMP.checkout_url
+        });
+
+    } catch (erro) {
+        console.error("Erro ao criar pedido:", erro.message);
+
+        return res.status(500).json({
+            erro: "Não foi possível finalizar o pedido."
+        });
+    }
+});
+
+// ==========================================
+// 18. WEBHOOK MERCADO PAGO
+// ==========================================
+
+app.post("/api/webhooks/mercadopago", async (req, res) => {
+    try {
+        const assinatura = req.headers["x-signature"];
+        const requestId = req.headers["x-request-id"];
+        const dataId = String(
+            req.query["data.id"] || req.body?.data?.id || ""
+        ).toLowerCase();
+
+        const chaveSecreta =
+            process.env.MERCADOPAGO_WEBHOOK_SECRET;
+
+        if (!assinatura || !dataId || !chaveSecreta) {
+            return res.status(401).json({
+                erro: "Notificação não autenticada."
+            });
+        }
+
+        // Extrair timestamp e hash da assinatura
+        const partes = {};
+
+        assinatura.split(",").forEach(parte => {
+            const [chave, valor] = parte.trim().split("=");
+            partes[chave] = valor;
+        });
+
+        const timestamp = partes.ts;
+        const hashRecebido = partes.v1;
+
+        if (!timestamp || !hashRecebido) {
+            return res.status(401).json({
+                erro: "Assinatura inválida."
+            });
+        }
+
+        // Montar manifesto conforme documentação do Mercado Pago
+        let manifesto = `id:${dataId};`;
+
+        if (requestId) {
+            manifesto += `request-id:${requestId};`;
+        }
+
+        manifesto += `ts:${timestamp};`;
+
+        // Calcular assinatura esperada
+        const hashEsperado = crypto
+            .createHmac("sha256", chaveSecreta)
+            .update(manifesto)
+            .digest("hex");
+
+        const bufferEsperado = Buffer.from(hashEsperado, "hex");
+        const bufferRecebido = Buffer.from(hashRecebido, "hex");
+
+        if (
+            bufferEsperado.length !== bufferRecebido.length ||
+            !crypto.timingSafeEqual(
+                bufferEsperado,
+                bufferRecebido
+            )
+        ) {
+            return res.status(401).json({
+                erro: "Assinatura não autorizada."
+            });
+        }
+
+        // Consultar a Order diretamente no Mercado Pago
+        const respostaMP = await fetch(
+            `https://api.mercadopago.com/v1/orders/${encodeURIComponent(dataId)}`,
+            {
+                headers: {
+                    "Authorization":
+                        `Bearer ${process.env.MERCADOPAGO_ACCESS_TOKEN}`
+                }
+            }
+        );
+
+        const ordem = await respostaMP.json();
+
+        if (!respostaMP.ok) {
+            console.error("ERRO AO CONSULTAR ORDER:", {
+                statusHTTP: respostaMP.status,
+                idRecebido: dataId,
+                resposta: ordem
+            });
+
+            return res.status(502).json({
+                erro: "Não foi possível consultar o pedido."
+            });
+        }
+
+        // Registrar informações para conferência
+        console.log("WEBHOOK MERCADO PAGO RECEBIDO:", {
+            orderId: ordem.id,
+            status: ordem.status,
+            statusDetail: ordem.status_detail,
+            externalReference: ordem.external_reference
+        });
+
+        return res.status(200).json({
+            mensagem: "Notificação recebida e validada."
+        });
+
+    } catch (erro) {
+        console.error(
+            "Erro no webhook Mercado Pago:",
+            erro.message
+        );
+
+        return res.status(500).json({
+            erro: "Erro ao processar notificação."
+        });
+    }
+});
+
+// ==========================================
+// 19. INICIAR SERVIDOR
 // ==========================================
 
 const PORT = process.env.PORT || 3000;

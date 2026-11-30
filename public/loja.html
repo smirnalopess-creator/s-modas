@@ -1,0 +1,91 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>S Modas | Loja Virtual</title>
+    <link rel="stylesheet" href="css/loja.css">
+</head>
+<body>
+
+    <header class="cabecalho">
+        <a href="loja.html" class="logo">S MODAS</a>
+
+        <nav>
+            <a href="#inicio">Início</a>
+            <a href="#produtos">Produtos</a>
+            <a href="index.html">Painel administrativo</a>
+        </nav>
+
+        <button id="abrirCarrinho">
+            Carrinho (<span id="quantidadeCarrinho">0</span>)
+        </button>
+    </header>
+
+    <main>
+        <section class="banner" id="inicio">
+            <h1>Vista seu estilo!</h1>
+            <p>Descubra as novidades da S Modas.</p>
+            <a href="#produtos">Comprar agora</a>
+        </section>
+
+        <section class="produtos" id="produtos">
+            <h2>Nossos produtos</h2>
+            <div id="listaProdutos" class="lista-produtos">
+                <p>Carregando produtos...</p>
+            </div>
+        </section>
+
+        <section id="areaCarrinho" class="carrinho" hidden>
+            <h2>Meu carrinho</h2>
+            <div id="itensCarrinho"></div>
+            <h3>Total: <span id="totalCarrinho">R$ 0,00</span></h3>
+            <button id="finalizarCompra">Informar dados e continuar</button>
+            <button id="fecharCarrinho">Continuar comprando</button>
+            
+            <form id="formularioCliente" hidden>
+                <h3>Dados para entrega</h3>
+                
+                <label for="nomeCliente">Nome completo</label>
+                <input type="text" id="nomeCliente" required maxlength="150">
+                
+                <label for="emailCliente">E-mail</label>
+                <input type="email" id="emailCliente" required maxlength="150">
+                
+                <label for="telefoneCliente">Telefone</label>
+                <input type="tel" id="telefoneCliente" maxlength="20">
+                
+                <label for="cepCliente">CEP</label>
+                <input type="text" id="cepCliente" required maxlength="9">
+                
+                <label for="enderecoCliente">Endereço</label>
+                <input type="text" id="enderecoCliente" required maxlength="200">
+                
+                <label for="numeroCliente">Número</label>
+                <input type="text" id="numeroCliente" required maxlength="20">
+                
+                <label for="complementoCliente">Complemento</label>
+                <input type="text" id="complementoCliente" maxlength="100">
+                
+                <label for="bairroCliente">Bairro</label>
+                <input type="text" id="bairroCliente" required maxlength="100">
+                
+                <label for="cidadeCliente">Cidade</label>
+                <input type="text" id="cidadeCliente" required maxlength="100">
+                
+                <label for="estadoCliente">Estado (UF)</label>
+                <input type="text" id="estadoCliente" required maxlength="2">
+                
+                <button type="submit">Ir para pagamento</button>
+            </form>
+        </section>
+    </main>
+
+    <footer>
+        <p>© 2026 S Modas - Todos os direitos reservados.</p>
+    </footer>
+
+    <script src="js/loja.js"></script>
+</body>
+</html>
