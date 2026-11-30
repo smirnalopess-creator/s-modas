@@ -1,0 +1,350 @@
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: Arial, sans-serif;
+}
+
+body {
+    min-height: 100vh;
+    background: #f8f1f4;
+    color: #333;
+}
+
+/* TELA DE LOGIN */
+
+.login-container {
+    min-height: 100vh;
+    width: 100%;
+    padding: 20px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.login-card {
+    background: white;
+    width: 100%;
+    max-width: 400px;
+    padding: 40px 30px;
+    border-radius: 15px;
+    box-shadow: 0 8px 25px rgba(80, 30, 50, 0.15);
+}
+
+.login-card h1 {
+    text-align: center;
+    color: #8b3a59;
+    font-size: 36px;
+    margin-bottom: 10px;
+}
+
+.subtitulo {
+    text-align: center;
+    color: #777;
+    font-size: 14px;
+    margin-bottom: 30px;
+}
+
+/* FORMULÁRIOS */
+
+form {
+    display: flex;
+    flex-direction: column;
+}
+
+label {
+    color: #555;
+    font-weight: bold;
+    margin-bottom: 8px;
+}
+
+input {
+    padding: 13px;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    margin-bottom: 20px;
+    font-size: 15px;
+    outline: none;
+    width: 100%;
+}
+
+input:focus {
+    border-color: #a64d70;
+}
+
+/* BOTÕES */
+
+button {
+    background: #8b3a59;
+    color: white;
+    padding: 12px 16px;
+    border: none;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: 0.3s;
+}
+
+button:hover {
+    background: #692740;
+}
+
+button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+/* PAINEL */
+
+.painel-container {
+    width: 100%;
+    max-width: 1100px;
+    margin: auto;
+    padding: 25px;
+}
+
+.painel-header {
+    background: #8b3a59;
+    color: white;
+    padding: 25px;
+    border-radius: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    margin-bottom: 25px;
+}
+
+.painel-header h1 {
+    font-size: 30px;
+    margin-bottom: 5px;
+}
+
+.painel-header p {
+    color: #f5dce5;
+}
+
+.painel-header button {
+    background: white;
+    color: #8b3a59;
+}
+
+.painel-header button:hover {
+    background: #f5dce5;
+}
+
+/* RESUMO */
+
+.resumo {
+    background: white;
+    padding: 25px;
+    border-radius: 12px;
+    margin-bottom: 25px;
+    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.05);
+}
+
+.resumo h2 {
+    color: #8b3a59;
+    margin-bottom: 12px;
+}
+
+.resumo strong {
+    color: #8b3a59;
+    font-size: 22px;
+}
+
+/* CADASTRO DE VENDAS */
+
+.formulario-venda {
+    background: white;
+    padding: 25px;
+    border-radius: 12px;
+    margin-bottom: 25px;
+    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.05);
+}
+
+.formulario-venda h2,
+.lista-vendas h2 {
+    color: #8b3a59;
+    margin-bottom: 20px;
+}
+
+#btnCancelar {
+    margin-top: 10px;
+    background: #777;
+}
+
+#btnCancelar:hover {
+    background: #555;
+}
+
+/* LISTA DE VENDAS */
+
+.lista-vendas {
+    background: white;
+    padding: 25px;
+    border-radius: 12px;
+    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.05);
+}
+
+.venda-card {
+    border: 1px solid #ead5de;
+    border-radius: 10px;
+    padding: 20px;
+    margin-bottom: 15px;
+    background: #fffafb;
+}
+
+.venda-card h3 {
+    color: #8b3a59;
+    margin-bottom: 12px;
+}
+
+.venda-card p {
+    margin-bottom: 8px;
+    color: #555;
+}
+
+.acoes-venda {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 15px;
+}
+
+.acoes-venda button {
+    flex: 1;
+    min-width: 90px;
+}
+
+.acoes-venda button[data-acao="concluir"] {
+    background: #477b58;
+}
+
+.acoes-venda button[data-acao="concluir"]:hover {
+    background: #315c3f;
+}
+
+.acoes-venda button[data-acao="excluir"] {
+    background: #b34444;
+}
+
+.acoes-venda button[data-acao="excluir"]:hover {
+    background: #873232;
+}
+
+/* MENSAGENS */
+
+#mensagem,
+#mensagemVenda {
+    margin-top: 15px;
+    font-size: 14px;
+}
+
+/* ELEMENTO OCULTO */
+
+[hidden] {
+    display: none !important;
+}
+
+/* CELULAR */
+
+@media (max-width: 600px) {
+    .painel-container {
+        padding: 15px;
+    }
+
+    .painel-header {
+        padding: 20px;
+    }
+
+    .painel-header h1 {
+        font-size: 24px;
+    }
+
+    .resumo,
+    .formulario-venda,
+    .lista-vendas {
+        padding: 18px;
+    }
+
+    .acoes-venda {
+        flex-direction: column;
+    }
+
+    .acoes-venda button {
+        width: 100%;
+    }
+}
+
+/* ==========================================
+   ALERTAS DE ESTOQUE
+========================================== */
+
+.alerta-estoque {
+    background-color: #fff8e1;
+    border-left: 5px solid #f0ad00;
+    padding: 15px;
+    margin: 12px 0;
+    border-radius: 6px;
+}
+
+.alerta-estoque p {
+    margin: 6px 0;
+}
+
+.alerta-estoque .situacao-alerta {
+    color: #9a6700;
+    font-weight: bold;
+}
+
+/* PRODUTO SEM ESTOQUE */
+
+.alerta-estoque.sem-estoque {
+    background-color: #fdecea;
+    border-left-color: #dc3545;
+}
+
+.alerta-estoque.sem-estoque .situacao-alerta {
+    color: #c62828;
+}
+
+/* ==========================================
+   DASHBOARD
+========================================== */
+
+.dashboard-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 16px;
+    margin-top: 20px;
+}
+
+.dashboard-card {
+    background-color: #ffffff;
+    padding: 20px;
+    border-radius: 8px;
+    border-left: 5px solid #8e44ad;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.dashboard-card h3 {
+    font-size: 16px;
+    margin-bottom: 12px;
+}
+
+.dashboard-card p {
+    font-size: 26px;
+    font-weight: bold;
+    margin: 0;
+    color: #333333;
+}
+
+.grafico-container {
+    position: relative;
+    width: 100%;
+    height: 300px;
+    margin-top: 15px;
+}

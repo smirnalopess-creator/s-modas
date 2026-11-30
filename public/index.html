@@ -1,0 +1,229 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>S Modas | Sistema de Gerenciamento</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+    <!-- TELA DE LOGIN -->
+    <main class="login-container" id="telaLogin">
+        <section class="login-card">
+            <h1>S Modas</h1>
+            <p class="subtitulo">Sistema de Gerenciamento</p>
+
+            <form id="formLogin">
+                <label for="usuario">Usuário</label>
+                <input type="text" id="usuario" placeholder="Digite seu usuário" required>
+
+                <label for="senha">Senha</label>
+                <input type="password" id="senha" placeholder="Digite sua senha" required>
+
+                <button type="submit">Entrar</button>
+                <p id="mensagem"></p>
+            </form>
+        </section>
+    </main>
+
+    <!-- PAINEL PRINCIPAL -->
+    <main id="painelVendas" class="painel-container" hidden>
+
+        <header class="painel-header">
+            <div>
+                <h1>S Modas</h1>
+                <p>Sistema de Gerenciamento</p>
+            </div>
+            <button id="btnSair" type="button">Sair</button>
+        </header>
+
+        <!-- NAVEGAÇÃO -->
+        <nav class="navegacao">
+            <button type="button" id="btnDashboard">Dashboard</button>
+            <button type="button" id="btnVendas">Vendas</button>
+            <button type="button" id="btnProdutos">Produtos e Estoque</button>
+       </nav>
+       
+       <!-- DASHBOARD -->
+        <section id="areaDashboard">
+            
+            <section class="resumo">
+                <h2>Visão geral da loja</h2>
+                <p>Acompanhe os principais indicadores da S Modas.</p>
+            </section>
+            
+            <section class="dashboard-cards">
+                
+                <div class="dashboard-card">
+                    <h3>Produtos ativos</h3>
+                    <p id="dashboardProdutos">0</p>
+                </div>
+                
+                <div class="dashboard-card">
+                    <h3>Estoque baixo</h3>
+                    <p id="dashboardEstoqueBaixo">0</p>
+                </div>
+                
+                <div class="dashboard-card">
+                    <h3>Sem estoque</h3>
+                    <p id="dashboardSemEstoque">0</p>
+                </div>
+                
+                <div class="dashboard-card">
+                    <h3>Vendas realizadas</h3>
+                    <p id="dashboardVendas">0</p>
+                </div>
+                
+                <div class="dashboard-card">
+                    <h3>Faturamento total</h3>
+                    <p id="dashboardFaturamento">R$ 0,00</p>
+                </div>
+            </section>
+
+            <section class="resumo">
+                <h2>Desempenho de vendas</h2>
+                
+                <div class="grafico-container">
+                    <canvas id="graficoVendas"></canvas>
+                </div>
+            </section>
+            
+            <section class="resumo">
+                <h2>Produtos por categoria</h2>
+                <div class="grafico-container">
+                    <canvas id="graficoCategorias"></canvas>
+                </div>
+            </section>
+
+        </section>
+        
+        <!-- ÁREA DE VENDAS -->
+         <section id="areaVendas" hidden>
+
+            <section class="resumo">
+                <h2>Resumo das vendas</h2>
+                <p>Total em vendas: <strong id="valorTotal">R$ 0,00</strong></p>
+            </section>
+
+            <section class="formulario-venda">
+                <h2 id="tituloFormulario">Cadastrar venda</h2>
+
+                <form id="formVenda">
+                    <input type="hidden" id="vendaId">
+
+                    <label for="cliente">Nome do cliente</label>
+                    <input type="text" id="cliente" required>
+
+                    <label for="produto">Produto</label>
+                    <select id="produto" required>
+                        <option value="">Selecione um produto</option>
+                    </select>
+
+                    <label for="quantidade">Quantidade</label>
+                    <input
+                        type="number"
+                        id="quantidade"
+                        min="1"
+                        step="1"
+                        value="1"
+                        required
+                    >
+                    <label for="formaPagamento">Forma de pagamento</label>
+                    <select id="formaPagamento" required>
+                        <option value="">Selecione</option>
+                        <option value="Dinheiro">Dinheiro</option>
+                        <option value="Pix">Pix</option>
+                        <option value="Cartão de crédito">Cartão de crédito</option>
+                        <option value="Cartão de débito">Cartão de débito</option>
+                        <option value="Transferência">Transferência</option>
+                    </select>
+
+                    <button type="submit" id="btnSalvar">Cadastrar venda</button>
+                    <button type="button" id="btnCancelar" hidden>Cancelar edição</button>
+                </form>
+
+                <p id="mensagemVenda"></p>
+            </section>
+
+            <section class="lista-vendas">
+                <h2>Vendas cadastradas</h2>
+                <div id="listaVendas">
+                    <p>Carregando vendas...</p>
+                </div>
+            </section>
+
+        </section>
+
+        <!-- ÁREA DE PRODUTOS -->
+        <section id="areaProdutos" hidden>
+
+            <section class="resumo">
+                <h2>Gerenciamento de produtos e estoque</h2>
+                <p>Produtos cadastrados: <strong id="totalProdutos">0</strong></p>
+                <p>Produtos com estoque baixo: <strong id="estoqueBaixo">0</strong></p>
+            </section>
+
+            <section class="resumo" id="areaAlertas">
+                <h2>Alertas de estoque</h2>
+                <div id="listaAlertas">
+                    <p>Carregando alertas...</p>
+                </div>
+            </section>
+
+            <section class="formulario-venda">
+                <h2 id="tituloProduto">Cadastrar produto</h2>
+
+                <form id="formProduto">
+                    <input type="hidden" id="produtoId">
+
+                    <label for="codigoProduto">Código</label>
+                    <input type="text" id="codigoProduto" required>
+
+                    <label for="nomeProduto">Nome do produto</label>
+                    <input type="text" id="nomeProduto" required>
+
+                    <label for="categoriaProduto">Categoria</label>
+                    <input type="text" id="categoriaProduto" required>
+
+                    <label for="tamanhoProduto">Tamanho</label>
+                    <input type="text" id="tamanhoProduto">
+
+                    <label for="corProduto">Cor</label>
+                    <input type="text" id="corProduto">
+
+                    <label for="custoProduto">Preço de custo (R$)</label>
+                    <input type="number" id="custoProduto" min="0" step="0.01" value="0">
+
+                    <label for="precoProduto">Preço de venda (R$)</label>
+                    <input type="number" id="precoProduto" min="0" step="0.01" required>
+
+                    <label for="estoqueProduto">Quantidade em estoque</label>
+                    <input type="number" id="estoqueProduto" min="0" step="1" value="0">
+
+                    <label for="minimoProduto">Estoque mínimo</label>
+                    <input type="number" id="minimoProduto" min="0" step="1" value="0">
+
+                    <button type="submit" id="btnSalvarProduto">Cadastrar produto</button>
+                    <button type="button" id="btnCancelarProduto" hidden>Cancelar edição</button>
+                </form>
+
+                <p id="mensagemProduto"></p>
+            </section>
+
+            <section class="lista-vendas">
+                <h2>Produtos cadastrados</h2>
+                <div id="listaProdutos">
+                    <p>Carregando produtos...</p>
+                </div>
+            </section>
+
+        </section>
+
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="js/script.js"></script>
+</body>
+</html>
