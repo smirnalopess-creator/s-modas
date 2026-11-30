@@ -1053,9 +1053,10 @@ app.post("/api/webhooks/mercadopago", async (req, res) => {
     try {
         const assinatura = req.headers["x-signature"];
         const requestId = req.headers["x-request-id"];
-        const dataId = String(
+        const dataIdOriginal = String(
             req.query["data.id"] || req.body?.data?.id || ""
-        ).toLowerCase();
+        );
+        const dataId = dataIdOriginal.toLowerCase();
 
         const chaveSecreta =
             process.env.MERCADOPAGO_WEBHOOK_SECRET;
@@ -1115,7 +1116,7 @@ app.post("/api/webhooks/mercadopago", async (req, res) => {
 
         // Consultar a Order diretamente no Mercado Pago
         const respostaMP = await fetch(
-            `https://api.mercadopago.com/v1/orders/${encodeURIComponent(dataId)}`,
+            `https://api.mercadopago.com/v1/orders/${encodeURIComponent(dataIdOriginal)}`,
             {
                 headers: {
                     "Authorization":
