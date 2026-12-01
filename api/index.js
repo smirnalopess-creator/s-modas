@@ -58,6 +58,13 @@ app.get("/", (req, res) => {
     });
 });
 
+app.get("/api", (req, res) => {
+    res.status(200).json({
+        mensagem: "Backend S Modas funcionando!",
+        status: "online"
+    });
+});
+
 // ==========================================
 // 3. LOGIN DE USUÁRIOS PELO SUPABASE
 // ==========================================
