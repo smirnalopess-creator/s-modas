@@ -1005,11 +1005,9 @@ app.post("/api/loja/pedidos", async (req, res) => {
                 capture_mode: "automatic_async",
                 total_amount: total,
                 external_reference: pedido.codigo,
-                external_reference: pedido.codigo,
-                notification_url: "https://s-modas.vercel.app/api/webhooks/mercadopago",
+                description: `Pedido S Modas ${pedido.codigo}`,
                 payer: {
                     email: email.trim().toLowerCase()
-                    first_name: "APRO"
                 },
                 items: itensPedido.map(item => ({
                     title: item.nome_produto,
