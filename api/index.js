@@ -15,7 +15,9 @@ require("dotenv").config();
 
 const app = express();
 
-app.use(cors());
+app.use(cors({
+    origin: "https://s-modas.vercel.app"
+}));
 app.use(express.json());
 
 // Disponibiliza os arquivos do site durante os testes locais
@@ -98,12 +100,6 @@ app.post("/api/login", async (req, res) => {
         }
 
         // Confere se o usuário existe e está ativo
-        console.log("DIAGNÓSTICO DO LOGIN:", {
-            usuarioEncontrado: !!data,
-            ativo: data?.ativo,
-            perfil: data?.perfil
-        });
-
         if (!data || !data.ativo) {
             return res.status(401).json({
                 erro: "Usuário ou senha incorretos."
@@ -115,8 +111,6 @@ app.post("/api/login", async (req, res) => {
             senha,
             data.senha_hash
         );
-        
-        console.log("Senha validada pelo bcrypt:", senhaCorreta);
 
         if (!senhaCorreta) {
             return res.status(401).json({
