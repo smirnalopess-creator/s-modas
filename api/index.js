@@ -1310,17 +1310,6 @@ app.post("/api/webhooks/mercadopago", async (req, res) => {
     console.log("PEDIDO CANCELADO:", pedidoAtualizado);
 }
 
-            return res.status(404).json({
-                erro: "Pedido não encontrado."
-            });
-        }
-
-            console.log("STATUS DO PEDIDO ATUALIZADO:", {
-                pedidoId: pedidoAtualizado.id,
-                status: pedidoAtualizado.status
-            });
-        }
-
         return res.status(200).json({
             mensagem: "Notificação recebida e processada."
         });
