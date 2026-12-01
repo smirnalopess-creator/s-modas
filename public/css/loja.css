@@ -242,7 +242,8 @@ button:disabled {
 .foto-indisponivel {
     width: 100%;
     height: 185px;
-    object-fit: cover;
+    object-fit: contain;
+    background: #fff9fc;
     display: block;
     margin-bottom: 8px;
 }
