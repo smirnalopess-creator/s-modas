@@ -27,7 +27,9 @@ const variaveisObrigatorias = [
     "SUPABASE_SECRET_KEY",
     "JWT_SECRET",
     "DEMO_USER",
-    "DEMO_PASSWORD"
+    "DEMO_PASSWORD",
+    "MERCADOPAGO_ACCESS_TOKEN",
+    "MERCADOPAGO_WEBHOOK_SECRET"
 ];
 
 for (const variavel of variaveisObrigatorias) {
@@ -1235,6 +1237,56 @@ app.post("/api/webhooks/mercadopago", async (req, res) => {
             });
         }
 
+        // Buscar o pedido no Supabase
+        const { data: pedidoBanco, error: erroBuscaPedido } =
+            await supabase
+                .from("pedidos")
+                .select("id, codigo, total, status, mercadopago_order_id")
+                .eq("codigo", codigoPedido)
+                .eq("mercadopago_order_id", String(ordem.id))
+                .maybeSingle();
+        
+        if (erroBuscaPedido) {
+            throw erroBuscaPedido;
+        }
+        
+        if (!pedidoBanco) {
+            console.error("Pedido não encontrado para esta Order.");
+        
+            return res.status(404).json({
+                erro: "Pedido não encontrado."
+            });
+        }
+        
+        // Converter valores para centavos
+        const totalLocalCentavos = Math.round(
+            Number(pedidoBanco.total) * 100
+        );
+        
+        const totalMercadoPagoCentavos = Math.round(
+            Number(ordem.total_amount) * 100
+        );
+        
+        // Conferir valor e moeda
+        if (
+            !Number.isSafeInteger(totalLocalCentavos) ||
+            !Number.isSafeInteger(totalMercadoPagoCentavos) ||
+            totalLocalCentavos !== totalMercadoPagoCentavos ||
+            ordem.currency !== "BRL" ||
+            ordem.country_code !== "BRA"
+        ) {
+            console.error("DIVERGÊNCIA NO PAGAMENTO:", {
+                pedidoId: pedidoBanco.id,
+                totalLocal: pedidoBanco.total,
+                totalMercadoPago: ordem.total_amount,
+                moeda: ordem.currency,
+                pais: ordem.country_code
+            });
+        
+            return res.status(409).json({
+                erro: "O valor ou a moeda do pagamento não corresponde ao pedido."
+            });
+        }
         let novoStatus = null;
 
         if (
@@ -1242,11 +1294,30 @@ app.post("/api/webhooks/mercadopago", async (req, res) => {
             ordem.status_detail === "accredited"
         ) {
             novoStatus = "pago";
-        } else if (ordem.status === "cancelled") {
+        } else if (ordem.status === "canceled") {
             novoStatus = "cancelado";
         }
 
         if (novoStatus === "pago") {
+            
+    const totalPagoCentavos = Math.round(
+        Number(ordem.total_paid_amount) * 100
+    );
+
+    if (
+        !Number.isSafeInteger(totalPagoCentavos) ||
+        totalPagoCentavos !== totalLocalCentavos
+    ) {
+        console.error("VALOR PAGO DIVERGENTE:", {
+            esperado: pedidoBanco.total,
+            recebido: ordem.total_paid_amount
+        });
+
+        return res.status(409).json({
+            erro: "O valor efetivamente pago não corresponde ao pedido."
+        });
+    }
+
     // Processa o pedido, registra as vendas e baixa o estoque
     const { data: resultado, error: erroProcessamento } =
         await supabase.rpc("processar_pedido_pago", {
