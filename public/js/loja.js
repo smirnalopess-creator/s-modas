@@ -44,6 +44,7 @@ async function carregarProdutos() {
 // MOSTRAR PRODUTOS
 // ==========================================
 
+
 function mostrarProdutos() {
     listaProdutos.innerHTML = "";
 
@@ -56,41 +57,53 @@ function mostrarProdutos() {
         const card = document.createElement("article");
         card.className = "produto-card";
 
+        const imagens = {
+            "Blusa Feminina": "img/produto-blusa-basica.jpg",
+            "Calça Jeans": "img/produto-calca-jeans.jpg",
+            "Blusa Manga Curta": "img/produto-blusa-manga-curta.jpg",
+            "Vestido Floral": "img/produto-vestido.jpg",
+            "Blusa Regata": "img/produto-blusa-regata.jpg"
+        };
+
+        const nomeExibicao = produto.nome === "Blusa MangaCurta"
+            ? "Blusa Manga Curta"
+            : produto.nome;
+
+        // Foto do produto
+        const imagem = document.createElement("img");
+
+        imagem.src = produto.imagem || imagens[nomeExibicao] || imagens[produto.nome] || "";
+        imagem.alt = nomeExibicao;
+        imagem.className = "foto-produto";
+
+        imagem.onerror = function () {
+            const semFoto = document.createElement("div");
+            semFoto.className = "foto-indisponivel";
+            semFoto.textContent = "Foto indisponível";
+
+            imagem.replaceWith(semFoto);
+        };
+
+        card.appendChild(imagem);
+
+        // Nome
         const nome = document.createElement("h3");
-        nome.textContent = produto.nome;
+        nome.textContent = nomeExibicao;
 
-        const categoria = document.createElement("p");
-        categoria.textContent = "Categoria: " + produto.categoria;
-
-        const tamanho = document.createElement("p");
-        tamanho.textContent = "Tamanho: " + produto.tamanho;
-
-        const cor = document.createElement("p");
-        cor.textContent = "Cor: " + produto.cor;
-
-        const estoque = document.createElement("p");
-        estoque.textContent = "Disponíveis: " + produto.estoque;
-
+        // Preço
         const preco = document.createElement("p");
         preco.className = "preco";
         preco.textContent = formatarMoeda(produto.preco_venda);
 
+        // Botão
         const botao = document.createElement("button");
-        botao.textContent = "Adicionar ao carrinho";
+        botao.innerHTML = "🛒 Adicionar ao carrinho";
 
         botao.addEventListener("click", function () {
             adicionarCarrinho(produto.id);
         });
 
-        card.append(
-            nome,
-            categoria,
-            tamanho,
-            cor,
-            estoque,
-            preco,
-            botao
-        );
+        card.append(nome, preco, botao);
 
         listaProdutos.appendChild(card);
     });
