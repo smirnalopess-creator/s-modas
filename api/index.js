@@ -1246,39 +1246,69 @@ app.post("/api/webhooks/mercadopago", async (req, res) => {
             novoStatus = "cancelado";
         }
 
-        if (novoStatus) {
-            const { data: pedidoAtualizado, error: erroPedido } =
-                await supabase
-                    .from("pedidos")
-                    .update({ status: novoStatus })
-                    .eq("codigo", codigoPedido)
-                    .eq("mercadopago_order_id", ordem.id)
-                    .neq("status", "pago")
-                    .select("id, codigo, status")
-                    .maybeSingle();
+        if (novoStatus === "pago") {
+    // Processa o pedido, registra as vendas e baixa o estoque
+    const { data: resultado, error: erroProcessamento } =
+        await supabase.rpc("processar_pedido_pago", {
+            p_codigo: codigoPedido,
+            p_mercadopago_order_id: String(ordem.id)
+        });
 
-            if (erroPedido) {
-                throw erroPedido;
-            }
+    if (erroProcessamento) {
+        console.error(
+            "Erro ao processar pedido pago:",
+            erroProcessamento.message
+        );
 
-            if (!pedidoAtualizado) {
-    const { data: pedidoExistente, error: erroBusca } =
+        throw erroProcessamento;
+    }
+
+    console.log("PEDIDO PAGO PROCESSADO:", resultado);
+
+} else if (novoStatus === "cancelado") {
+    // Atualiza somente pedidos que ainda não foram pagos
+    const { data: pedidoAtualizado, error: erroPedido } =
         await supabase
             .from("pedidos")
-            .select("id, status")
+            .update({ status: "cancelado" })
             .eq("codigo", codigoPedido)
-            .eq("mercadopago_order_id", ordem.id)
+            .eq("mercadopago_order_id", String(ordem.id))
+            .neq("status", "pago")
+            .select("id, codigo, status")
             .maybeSingle();
 
-            if (erroBusca) {
-                throw erroBusca;
-            }
+    if (erroPedido) {
+        throw erroPedido;
+    }
 
-            if (pedidoExistente?.status === "pago") {
-                return res.status(200).json({
-                    mensagem: "Pedido já estava pago. Notificação ignorada."
-                });
-            }
+    if (!pedidoAtualizado) {
+        const { data: pedidoExistente, error: erroBusca } =
+            await supabase
+                .from("pedidos")
+                .select("id, status")
+                .eq("codigo", codigoPedido)
+                .eq("mercadopago_order_id", String(ordem.id))
+                .maybeSingle();
+
+        if (erroBusca) {
+            throw erroBusca;
+        }
+
+        if (!pedidoExistente) {
+            return res.status(404).json({
+                erro: "Pedido não encontrado."
+            });
+        }
+
+        if (pedidoExistente.status === "pago") {
+            return res.status(200).json({
+                mensagem: "Pedido já estava pago. Cancelamento ignorado."
+            });
+        }
+    }
+
+    console.log("PEDIDO CANCELADO:", pedidoAtualizado);
+}
 
             return res.status(404).json({
                 erro: "Pedido não encontrado."
