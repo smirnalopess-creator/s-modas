@@ -806,10 +806,17 @@ app.post("/api/loja/pedidos", async (req, res) => {
             cidade,
             estado,
             cep,
+            forma_pagamento,
             itens
         } = req.body;
 
         // Validar dados do cliente
+        if (!["pix", "cartao"].includes(forma_pagamento)) {
+            return res.status(400).json({
+                erro: "Selecione uma forma de pagamento válida."
+            });
+        }
+
         if (
             typeof nome !== "string" ||
             !nome.trim() ||
@@ -930,6 +937,7 @@ app.post("/api/loja/pedidos", async (req, res) => {
                 .insert({
                     cliente_id: cliente.id,
                     status: "aguardando_pagamento",
+                    forma_pagamento,
                     total,
                     endereco: endereco || null,
                     numero: numero || null,
@@ -965,7 +973,58 @@ app.post("/api/loja/pedidos", async (req, res) => {
             throw erroItens;
         }
 
-        // Criar cobrança no Mercado Pago
+         // Preparar cobrança conforme a forma de pagamento
+        let corpoMP;
+
+        if (forma_pagamento === "pix") {
+            corpoMP = {
+                type: "online",
+                processing_mode: "automatic",
+                total_amount: total,
+                external_reference: pedido.codigo,
+                payer: {
+                    email: email.trim().toLowerCase(),
+                    first_name: "APRO"
+                },
+                transactions: {
+                    payments: [
+                        {
+                            amount: total,
+                            payment_method: {
+                                id: "pix",
+                                type: "bank_transfer"
+                            }
+                        }
+                    ]
+                }
+            };
+        } else {
+            corpoMP = {
+                type: "online",
+                processing_mode: "manual",
+                capture_mode: "automatic_async",
+                total_amount: total,
+                external_reference: pedido.codigo,
+                external_reference: pedido.codigo,
+                notification_url: "https://s-modas.vercel.app/api/webhooks/mercadopago",
+                payer: {
+                    email: email.trim().toLowerCase()
+                    first_name: "APRO"
+                },
+                items: itensPedido.map(item => ({
+                    title: item.nome_produto,
+                    quantity: item.quantidade,
+                    unit_price: item.preco_unitario
+                })),
+                config: {
+                    payment_method: {
+                        not_allowed_types: ["ticket"]
+                    }
+                }
+            };
+        }
+
+        // Enviar cobrança ao Mercado Pago
         const respostaMP = await fetch(
             "https://api.mercadopago.com/v1/orders",
             {
@@ -976,31 +1035,30 @@ app.post("/api/loja/pedidos", async (req, res) => {
                     "Content-Type": "application/json",
                     "X-Idempotency-Key": crypto.randomUUID()
                 },
-                body: JSON.stringify({
-                    type: "online",
-                    processing_mode: "manual",
-                    capture_mode: "automatic_async",
-                    total_amount: total,
-                    external_reference: pedido.codigo,
-                    description: `Pedido S Modas ${pedido.codigo}`,
-                    payer: {
-                        email: email.trim().toLowerCase()
-                    },
-                    items: itensPedido.map(item => ({
-                        title: item.nome_produto,
-                        quantity: item.quantidade,
-                        unit_price: item.preco_unitario
-                    }))
-                })
+                body: JSON.stringify(corpoMP)
             }
         );
 
         const dadosMP = await respostaMP.json();
 
-        if (!respostaMP.ok || !dadosMP.checkout_url) {
+        // Identificar os dados do pagamento Pix
+        const pagamentoMP = dadosMP.transactions?.payments?.[0];
+        const metodoMP = pagamentoMP?.payment_method;
+
+        const pixValido =
+            forma_pagamento === "pix" &&
+            metodoMP?.qr_code &&
+            metodoMP?.qr_code_base64;
+
+        const cartaoValido =
+            forma_pagamento === "cartao" &&
+            dadosMP.checkout_url;
+
+        // Verificar se o Mercado Pago criou a cobrança
+        if (!respostaMP.ok || !(pixValido || cartaoValido)) {
             console.error(
                 "Erro Mercado Pago:",
-                dadosMP.message || dadosMP.error
+                dadosMP.message || dadosMP.error || dadosMP
             );
 
             await supabase
@@ -1018,21 +1076,37 @@ app.post("/api/loja/pedidos", async (req, res) => {
             .from("pedidos")
             .update({
                 mercadopago_order_id: dadosMP.id,
-                checkout_url: dadosMP.checkout_url
+                checkout_url: dadosMP.checkout_url || null
             })
             .eq("id", pedido.id);
 
         if (erroAtualizacao) {
-            console.error("Erro ao salvar cobrança:", erroAtualizacao.message);
+            console.error(
+                "Erro ao salvar cobrança:",
+                erroAtualizacao.message
+            );
 
             return res.status(500).json({
                 erro: "Pagamento criado, mas não foi possível atualizar o pedido. Entre em contato com a loja."
             });
         }
 
+        // Retornar os dados conforme a forma de pagamento
+        if (forma_pagamento === "pix") {
+            return res.status(201).json({
+                mensagem: "Pix gerado com sucesso!",
+                pedido_id: pedido.id,
+                forma_pagamento: "pix",
+                qr_code: metodoMP.qr_code,
+                qr_code_base64: metodoMP.qr_code_base64,
+                ticket_url: metodoMP.ticket_url || null
+            });
+        }
+
         return res.status(201).json({
             mensagem: "Pedido criado com sucesso!",
             pedido_id: pedido.id,
+            forma_pagamento: "cartao",
             checkout_url: dadosMP.checkout_url
         });
 
@@ -1147,8 +1221,73 @@ app.post("/api/webhooks/mercadopago", async (req, res) => {
             externalReference: ordem.external_reference
         });
 
+        // Atualizar o pedido correspondente no Supabase
+        const codigoPedido = ordem.external_reference;
+
+        if (!codigoPedido) {
+            return res.status(400).json({
+                erro: "Pedido sem referência externa."
+            });
+        }
+
+        let novoStatus = null;
+
+        if (
+            ordem.status === "processed" &&
+            ordem.status_detail === "accredited"
+        ) {
+            novoStatus = "pago";
+        } else if (ordem.status === "cancelled") {
+            novoStatus = "cancelado";
+        }
+
+        if (novoStatus) {
+            const { data: pedidoAtualizado, error: erroPedido } =
+                await supabase
+                    .from("pedidos")
+                    .update({ status: novoStatus })
+                    .eq("codigo", codigoPedido)
+                    .eq("mercadopago_order_id", ordem.id)
+                    .neq("status", "pago")
+                    .select("id, codigo, status")
+                    .maybeSingle();
+
+            if (erroPedido) {
+                throw erroPedido;
+            }
+
+            if (!pedidoAtualizado) {
+    const { data: pedidoExistente, error: erroBusca } =
+        await supabase
+            .from("pedidos")
+            .select("id, status")
+            .eq("codigo", codigoPedido)
+            .eq("mercadopago_order_id", ordem.id)
+            .maybeSingle();
+
+            if (erroBusca) {
+                throw erroBusca;
+            }
+
+            if (pedidoExistente?.status === "pago") {
+                return res.status(200).json({
+                    mensagem: "Pedido já estava pago. Notificação ignorada."
+                });
+            }
+
+            return res.status(404).json({
+                erro: "Pedido não encontrado."
+            });
+        }
+
+            console.log("STATUS DO PEDIDO ATUALIZADO:", {
+                pedidoId: pedidoAtualizado.id,
+                status: pedidoAtualizado.status
+            });
+        }
+
         return res.status(200).json({
-            mensagem: "Notificação recebida e validada."
+            mensagem: "Notificação recebida e processada."
         });
 
     } catch (erro) {

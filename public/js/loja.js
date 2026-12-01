@@ -257,6 +257,9 @@ formularioCliente.addEventListener("submit", async function (evento) {
         bairro: document.getElementById("bairroCliente").value.trim(),
         cidade: document.getElementById("cidadeCliente").value.trim(),
         estado: document.getElementById("estadoCliente").value.trim().toUpperCase(),
+        forma_pagamento: document.querySelector(
+            'input[name="formaPagamento"]:checked'
+        )?.value,
 
         itens: carrinho.map(function (item) {
             return {
@@ -283,13 +286,36 @@ formularioCliente.addEventListener("submit", async function (evento) {
             );
         }
 
-        if (!resultado.checkout_url) {
-            throw new Error("O Mercado Pago não retornou o link de pagamento.");
+          if (resultado.forma_pagamento === "pix") {
+            if (!resultado.qr_code || !resultado.qr_code_base64) {
+                throw new Error("O Mercado Pago não retornou os dados do Pix.");
+            }
+
+            document.getElementById("formularioCliente").hidden = true;
+
+            const areaPix = document.getElementById("areaPagamentoPix");
+            const imagemPix = document.getElementById("imagemQRCodePix");
+            const codigoPix = document.getElementById("codigoPix");
+
+            imagemPix.src = `data:image/png;base64,${resultado.qr_code_base64}`;
+            codigoPix.value = resultado.qr_code;
+
+            areaPix.hidden = false;
+            areaPix.scrollIntoView({ behavior: "smooth" });
+
+            document.getElementById("mensagemPix").textContent =
+                "Pedido criado! Aguardando confirmação do pagamento.";
+
+            return;
         }
 
-        alert("Pedido criado! Você será direcionado ao Mercado Pago.");
+        if (resultado.forma_pagamento === "cartao" && resultado.checkout_url) {
+            alert("Pedido criado! Você será direcionado ao Mercado Pago.");
+            window.location.href = resultado.checkout_url;
+            return;
+        }
 
-        window.location.href = resultado.checkout_url;
+        throw new Error("O Mercado Pago não retornou os dados do pagamento.");
 
     } catch (erro) {
         console.error("Erro ao finalizar compra:", erro);
@@ -298,6 +324,25 @@ formularioCliente.addEventListener("submit", async function (evento) {
 
         botaoEnviar.disabled = false;
         botaoEnviar.textContent = "Ir para pagamento";
+    }
+});
+
+// ==========================================
+// COPIAR CÓDIGO PIX
+// ==========================================
+
+document.getElementById("copiarCodigoPix").addEventListener("click", async function () {
+    const codigo = document.getElementById("codigoPix").value;
+
+    try {
+        await navigator.clipboard.writeText(codigo);
+
+        document.getElementById("mensagemPix").textContent =
+            "Código Pix copiado! Agora cole no aplicativo do seu banco.";
+
+    } catch (erro) {
+        document.getElementById("mensagemPix").textContent =
+            "Não foi possível copiar automaticamente. Selecione e copie o código manualmente.";
     }
 });
 
